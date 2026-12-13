@@ -51,7 +51,7 @@ jobs:
           grep -q '^CONFIG_PACKAGE_kmod-qca-nss-ecm=y' .config
           for p in luci-app-ssr-plus luci-app-upnp luci-app-ddns luci-app-vsftpd \
                    luci-app-vlmcsd luci-app-wol luci-app-arpbind luci-app-autoreboot \
-                   luci-app-nlbwmon luci-app-filetransfer luci-app-oui \
+                   luci-app-nlbwmon luci-app-filetransfer \
                    luci-app-appfilter luci-app-turboacc; do
             if grep -q "^CONFIG_PACKAGE_$p=y" .config; then
               echo "ERROR: unwanted package $p is selected"
