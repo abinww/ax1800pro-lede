@@ -49,6 +49,16 @@ jobs:
           grep -q '^CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y' .config
           grep -q '^CONFIG_PACKAGE_luci-app-openclash=y' .config
           grep -q '^CONFIG_PACKAGE_kmod-qca-nss-ecm=y' .config
+          for p in luci-app-ssr-plus luci-app-upnp luci-app-ddns luci-app-vsftpd \
+                   luci-app-vlmcsd luci-app-wol luci-app-arpbind luci-app-autoreboot \
+                   luci-app-nlbwmon luci-app-filetransfer luci-app-oui \
+                   luci-app-appfilter luci-app-turboacc; do
+            if grep -q "^CONFIG_PACKAGE_$p=y" .config; then
+              echo "ERROR: unwanted package $p is selected"
+              exit 1
+            fi
+          done
+          cp .config config.txt
 
       - name: Download sources
         run: |
@@ -74,7 +84,7 @@ jobs:
           path: |
             lede/bin/targets/qualcommax/ipq60xx/*.bin
             lede/bin/targets/qualcommax/ipq60xx/*.manifest
-            lede/.config
+            lede/config.txt
             lede/build.log
           if-no-files-found: error
           retention-days: 30
