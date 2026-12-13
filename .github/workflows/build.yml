@@ -1,0 +1,80 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup
+          sudo apt-get clean
+          df -h /
+
+      - name: Clone Lean LEDE
+        run: |
+          git init lede
+          git -C lede remote add origin https://github.com/coolsnowwolf/lede.git
+          git -C lede fetch --depth 1 origin cd2addbfd6380b053f1f0e7d0371bd8b644e1f08
+          git -C lede checkout FETCH_HEAD
+          sed -i 's/^KERNEL_PATCHVER:=.*/KERNEL_PATCHVER:=6.12/' lede/target/linux/qualcommax/Makefile
+          grep KERNEL_PATCHVER lede/target/linux/qualcommax/Makefile
+
+      - name: Update feeds
+        run: |
+          cd lede
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Configure
+        run: |
+          cd lede
+          cp "$GITHUB_WORKSPACE/configs/seed.config" .config
+          make defconfig
+          echo "--- selected ---"
+          grep -E '^CONFIG_TARGET_qualcommax|^CONFIG_PACKAGE_(luci-app-openclash|kmod-qca-nss-ecm|kmod-qca-nss-drv|kmod-qca-ssdk|nss-firmware)' .config || true
+          grep -q '^CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y' .config
+          grep -q '^CONFIG_PACKAGE_luci-app-openclash=y' .config
+          grep -q '^CONFIG_PACKAGE_kmod-qca-nss-ecm=y' .config
+
+      - name: Download sources
+        run: |
+          cd lede
+          make download -j8 || true
+
+      - name: Build
+        run: |
+          set -o pipefail
+          cd lede
+          make -j"$(nproc)" V=s 2>&1 | tee build.log
+
+      - name: Collect
+        run: |
+          cd lede
+          ls -lh bin/targets/qualcommax/ipq60xx/ || true
+          df -h /
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ax1800pro-firmware
+          path: |
+            lede/bin/targets/qualcommax/ipq60xx/*.bin
+            lede/bin/targets/qualcommax/ipq60xx/*.manifest
+            lede/.config
+            lede/build.log
+          if-no-files-found: error
+          retention-days: 30
